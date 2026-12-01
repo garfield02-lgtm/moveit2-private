@@ -36,7 +36,7 @@ servo:
 
   move_group_name: {
     type: string,
-    read_only: true,
+    read_only: false,
     description: "The name of the moveit move_group of your robot \
                   This parameter does not have a default value and \
                   must be passed to the node during launch time."
@@ -73,7 +73,7 @@ servo:
 
   command_in_type: {
     type: string,
-    default_value: "unitless",
+    default_value: "speed_units",
     description: "The unit of the incoming command. \
                   unitless commands are in the range [-1:1] as if from joystick \
                   speed_units are in m/s and rad/s",
@@ -149,7 +149,7 @@ servo:
   command_out_topic: {
     type: string,
     read_only: true,
-    default_value: "/panda_arm_controller/joint_trajectory",
+    default_value: "/joint_trajectory_controller/joint_trajectory",
     description: "The topic on which servo will publish the joint trajectory \
                   Change this to the topic your controller requires."
   }
@@ -187,7 +187,7 @@ servo:
   monitored_planning_scene_topic: {
     type: string,
     read_only: true,
-    default_value: "/planning_scene",
+    default_value: "/monitored_planning_scene",
     description: "The name of the planning scene topic. \
                   planning_scene_monitor::PlanningSceneMonitor::DEFAULT_PLANNING_SCENE_TOPIC"
   }
@@ -209,7 +209,7 @@ servo:
   is_primary_planning_scene_monitor: {
     type: bool,
     read_only: true,
-    default_value: true,
+    default_value: false,
     description: "If is_primary_planning_scene_monitor is set to true, \
                   the Servo server's PlanningScene advertises the /get_planning_scene service, \
                   which other nodes can use to get information about the planning environment. \
@@ -228,8 +228,8 @@ servo:
 
   smoothing_filter_plugin_name: {
     type: string,
-    read_only: true,
-    default_value: "online_signal_smoothing::ButterworthFilterPlugin",
+    read_only: false,
+    default_value: "online_signal_smoothing::AccelerationLimitedPlugin",
     description: "The name of the smoothing plugin to be used"
   }
 
@@ -273,7 +273,7 @@ servo:
 
   lower_singularity_threshold: {
     type: double,
-    default_value: 17.0,
+    default_value: 30.0,
     description: "Start decelerating when the condition number hits this (close to singularity)",
     validation: {
       gt<>: 0.0
@@ -282,7 +282,7 @@ servo:
 
   hard_stop_singularity_threshold: {
     type: double,
-    default_value: 30.0,
+    default_value: 70.0,
     description: "Stop when the condition number hits this",
     validation: {
       gt<>: 0.0,

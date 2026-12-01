@@ -587,21 +587,21 @@ std::optional<TwistCommand> Servo::toPlanningFrame(const TwistCommand& command, 
     const auto& planning_to_command_tf = *planning_to_command_tf_maybe;
 
     if (servo_params_.apply_twist_commands_about_ee_frame)
-    {
-      // If the twist command is applied about the end effector frame, simply apply the rotation of the transform.
-      const auto planning_to_command_rotation = planning_to_command_tf.linear();
-      const Eigen::Vector3d translation_vector =
-          planning_to_command_rotation *
-          Eigen::Vector3d(command.velocities[0], command.velocities[1], command.velocities[2]);
-      const Eigen::Vector3d angular_vector =
-          planning_to_command_rotation *
-          Eigen::Vector3d(command.velocities[3], command.velocities[4], command.velocities[5]);
+{
+    //RCLCPP_WARN(logger_, "applying twist: rotate angular only, keep linear fixed");
+//RCLCPP_WARN(logger_, "Command Frame ID: %s", command.frame_id.c_str());    
+    // Rotation from command frame to planning frame
+    const auto planning_to_command_rotation = planning_to_command_tf.linear();
 
-      // Update the values of the original command message to reflect the change in frame
-      transformed_twist.head<3>() = translation_vector;
-      transformed_twist.tail<3>() = angular_vector;
-    }
-    else
+    // Keep linear velocity as-is (planning frame)
+    transformed_twist.head<3>() = command.velocities.head<3>();
+
+    // Rotate only the angular velocity to EE frame orientation
+    transformed_twist.tail<3>() = planning_to_command_rotation *
+                                  command.velocities.tail<3>();
+}
+
+    else 
     {
       // If the twist command is applied about the planning frame, the spatial twist is calculated
       // as shown in Equation 3.83 in http://hades.mech.northwestern.edu/images/7/7f/MR.pdf.
@@ -629,17 +629,47 @@ std::optional<TwistCommand> Servo::toPlanningFrame(const TwistCommand& command, 
   return TwistCommand{ planning_frame, transformed_twist };
 }
 
-std::optional<PoseCommand> Servo::toPlanningFrame(const PoseCommand& command, const std::string& planning_frame) const
+std::optional<PoseCommand> Servo::toPlanningFrame(
+    const PoseCommand& command,
+    const std::string& planning_frame) const
 {
-  const auto planning_to_command_tf_maybe = getPlanningToCommandFrameTransform(command.frame_id, planning_frame);
+  if (command.frame_id == planning_frame)
+  {
+    return command;
+  }
+
+  const auto planning_to_command_tf_maybe =
+      getPlanningToCommandFrameTransform(command.frame_id, planning_frame);
+
   if (!planning_to_command_tf_maybe)
   {
     return std::nullopt;
   }
 
   const auto& planning_to_command_tf = *planning_to_command_tf_maybe;
-  return PoseCommand{ planning_frame, planning_to_command_tf * command.pose };
+
+  Eigen::Isometry3d transformed_pose = command.pose;
+
+  if (servo_params_.apply_twist_commands_about_ee_frame)
+  {
+    RCLCPP_WARN(logger_, "applying pose: rotate orientation only, keep position fixed");
+
+    /* -------- Keep translation unchanged -------- */
+    transformed_pose.translation() = command.pose.translation();
+
+    /* -------- Rotate orientation only -------- */
+    transformed_pose.linear() =
+        planning_to_command_tf.linear() * command.pose.linear();
+  }
+  else
+  {
+    /* -------- Full SE(3) transform -------- */
+    transformed_pose = planning_to_command_tf * command.pose;
+  }
+
+  return PoseCommand{ planning_frame, transformed_pose };
 }
+
 
 KinematicState Servo::getCurrentRobotState(bool block_for_current_state) const
 {

@@ -82,8 +82,8 @@ namespace
 const std::string TWIST_TOPIC = "/servo_node/delta_twist_cmds";
 const std::string JOINT_TOPIC = "/servo_node/delta_joint_cmds";
 const size_t ROS_QUEUE_SIZE = 10;
-const std::string PLANNING_FRAME_ID = "panda_link0";
-const std::string EE_FRAME_ID = "panda_link8";
+const std::string PLANNING_FRAME_ID = "base_link";
+const std::string EE_FRAME_ID = "end_effector_link";
 }  // namespace
 
 // A class for reading the key inputs from the terminal
@@ -151,7 +151,7 @@ private:
   std::string command_frame_id_;
 };
 
-KeyboardServo::KeyboardServo() : joint_vel_cmd_(1.0), command_frame_id_{ "panda_link0" }
+KeyboardServo::KeyboardServo() : joint_vel_cmd_(1.0), command_frame_id_{ "base_link" }
 {
   nh_ = rclcpp::Node::make_shared("servo_keyboard_input");
 
@@ -231,11 +231,11 @@ int KeyboardServo::keyLoop()
     auto twist_msg = std::make_unique<geometry_msgs::msg::TwistStamped>();
     auto joint_msg = std::make_unique<control_msgs::msg::JointJog>();
 
-    joint_msg->joint_names.resize(7);
-    joint_msg->joint_names = { "panda_joint1", "panda_joint2", "panda_joint3", "panda_joint4",
-                               "panda_joint5", "panda_joint6", "panda_joint7" };
+    joint_msg->joint_names.resize(6);
+    joint_msg->joint_names = { "joint_1", "joint_2", "joint_3", "joint_4",
+                               "joint_5", "joint_6" };
 
-    joint_msg->velocities.resize(7);
+    joint_msg->velocities.resize(6);
     std::fill(joint_msg->velocities.begin(), joint_msg->velocities.end(), 0.0);
     // Use read key-press
     switch (c)
@@ -298,11 +298,6 @@ int KeyboardServo::keyLoop()
       case KEYCODE_6:
         RCLCPP_DEBUG(nh_->get_logger(), "6");
         joint_msg->velocities[5] = joint_vel_cmd_;
-        publish_joint = true;
-        break;
-      case KEYCODE_7:
-        RCLCPP_DEBUG(nh_->get_logger(), "7");
-        joint_msg->velocities[6] = joint_vel_cmd_;
         publish_joint = true;
         break;
       case KEYCODE_R:
